@@ -1,0 +1,28 @@
+.vs/
+.agents/
+.git-nested-backup/
+
+# Visual Studio build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+Win32/
+
+# User-local Visual Studio state
+*.user
+*.suo
+*.VC.db
+*.VC.VC.opendb
+
+# Build logs and generated binaries
+*.log
+*.tlog/
+*.lastbuildstate
+*.exe
+*.ilk
+*.pdb
+*.obj
+*.res
