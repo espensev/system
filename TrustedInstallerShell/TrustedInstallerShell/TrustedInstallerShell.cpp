@@ -158,15 +158,42 @@ static BOOL FileExists(const wchar_t* path) {
         (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
-static BOOL TryInstalledPowerShellPath(const wchar_t* environmentName, wchar_t* outPath, size_t outPathCch) {
+static BOOL TryPowerShellPathUnder(const wchar_t* basePath, const wchar_t* relativePath, wchar_t* outPath, size_t outPathCch) {
+    if (!basePath || !basePath[0]) {
+        return FALSE;
+    }
+
+    if (wcscpy_s(outPath, outPathCch, basePath) != 0 ||
+        wcscat_s(outPath, outPathCch, relativePath) != 0) {
+        return FALSE;
+    }
+
+    return FileExists(outPath);
+}
+
+static BOOL TryEnvironmentPowerShellPath(
+    const wchar_t* environmentName,
+    const wchar_t* relativePath,
+    wchar_t* outPath,
+    size_t outPathCch) {
     wchar_t basePath[MAX_PATH];
     DWORD len = GetEnvironmentVariableW(environmentName, basePath, MAX_PATH);
     if (len == 0 || len >= MAX_PATH) {
         return FALSE;
     }
 
-    if (wcscpy_s(outPath, outPathCch, basePath) != 0 ||
-        wcscat_s(outPath, outPathCch, L"\\PowerShell\\7\\pwsh.exe") != 0) {
+    return TryPowerShellPathUnder(basePath, relativePath, outPath, outPathCch);
+}
+
+static BOOL TryInstalledPowerShellPath(const wchar_t* environmentName, wchar_t* outPath, size_t outPathCch) {
+    return TryEnvironmentPowerShellPath(environmentName, L"\\PowerShell\\7\\pwsh.exe", outPath, outPathCch);
+}
+
+static BOOL TryPathPowerShell(wchar_t* outPath, size_t outPathCch) {
+    DWORD len = SearchPathW(nullptr, L"pwsh.exe", nullptr,
+        static_cast<DWORD>(outPathCch), outPath, nullptr);
+
+    if (len == 0 || len >= outPathCch) {
         return FALSE;
     }
 
@@ -176,7 +203,9 @@ static BOOL TryInstalledPowerShellPath(const wchar_t* environmentName, wchar_t* 
 static BOOL ResolvePowerShellPath(wchar_t* outPath, size_t outPathCch) {
     return TryInstalledPowerShellPath(L"ProgramW6432", outPath, outPathCch) ||
         TryInstalledPowerShellPath(L"ProgramFiles", outPath, outPathCch) ||
-        TryInstalledPowerShellPath(L"ProgramFiles(x86)", outPath, outPathCch);
+        TryInstalledPowerShellPath(L"ProgramFiles(x86)", outPath, outPathCch) ||
+        TryEnvironmentPowerShellPath(L"LOCALAPPDATA", L"\\Microsoft\\PowerShell\\7\\pwsh.exe", outPath, outPathCch) ||
+        TryPathPowerShell(outPath, outPathCch);
 }
 
 static BOOL ResolveCmdPath(wchar_t* outPath, size_t outPathCch) {

@@ -16,7 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent $PSCommandPath
-$Project = Join-Path $Root 'ConsoleApplication2\ConsoleApplication2.vcxproj'
+$Project = Join-Path $Root 'TrustedInstallerShell\TrustedInstallerShell.vcxproj'
 
 function Resolve-MSBuild {
     $fromPath = Get-Command msbuild -ErrorAction SilentlyContinue
@@ -113,9 +113,9 @@ if ($process.ExitCode -ne 0) {
     throw "MSBuild failed with exit code $($process.ExitCode)."
 }
 
-$artifact = Join-Path $Root "ConsoleApplication2\$Platform\$Configuration\ConsoleApplication2.exe"
+$artifact = Join-Path $Root "TrustedInstallerShell\$Platform\$Configuration\TrustedInstallerShell.exe"
 if ($Platform -eq 'Win32') {
-    $artifact = Join-Path $Root "ConsoleApplication2\$Configuration\ConsoleApplication2.exe"
+    $artifact = Join-Path $Root "TrustedInstallerShell\$Configuration\TrustedInstallerShell.exe"
 }
 
 if (Test-Path -LiteralPath $artifact) {

@@ -15,7 +15,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ConsoleApplication2.cpp">
+    <ClCompile Include="TrustedInstallerShell.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

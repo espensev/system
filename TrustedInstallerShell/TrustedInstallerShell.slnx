@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="ConsoleApplication2/ConsoleApplication2.vcxproj" Id="f927e501-5a64-429a-825d-5626668e792b" />
+  <Project Path="TrustedInstallerShell/TrustedInstallerShell.vcxproj" Id="f927e501-5a64-429a-825d-5626668e792b" />
 </Solution>
