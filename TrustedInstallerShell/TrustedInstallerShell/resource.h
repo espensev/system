@@ -1,0 +1,3 @@
+#pragma once
+
+#define IDI_TRUSTEDINSTALLER_SHELL 101

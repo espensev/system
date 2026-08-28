@@ -1,12 +1,26 @@
 // TrustedInstallerShell.cpp
-// Launches PowerShell 7 when available, otherwise cmd.exe, as NT SERVICE\TrustedInstaller
+// Launches the portable Windows Terminal when available, otherwise PowerShell 7
+// or cmd.exe, as NT SERVICE\TrustedInstaller.
 // - Requires admin (manifest: requireAdministrator)
 // - No external tools, uses CreateProcessWithTokenW
 // - Intended to be signed with SevIQ code-signing cert
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
+#include <Shellapi.h>
 #include <TlHelp32.h>
+
+#include <string>
+#include <vector>
+
+#include "TiShellCommandLine.h"
+
+#pragma comment(lib, "Shell32.lib")
+
+namespace {
+constexpr wchar_t kPortableTerminalPath[] =
+    L"D:\\Devtools\\terminal-shell-portable\\WindowsTerminal.exe";
+}
 
 // RAII handle wrapper for automatic cleanup
 class HandleGuard {
@@ -152,6 +166,46 @@ static inline void ShowError(const wchar_t* msg, const wchar_t* title = L"Truste
     MessageBoxW(nullptr, msg, title, MB_ICONERROR);
 }
 
+static void ShowUsage() {
+    MessageBoxW(
+        nullptr,
+        L"Usage:\n"
+        L"  TrustedInstallerShell.exe\n"
+        L"  TrustedInstallerShell.exe --wt <absolute-WindowsTerminal.exe>\n"
+        L"  TrustedInstallerShell.exe --profile <name-or-guid>\n"
+        L"  TrustedInstallerShell.exe --wt <path> --profile <name-or-guid> "
+        L"[-- <extra-WT-arguments...>]\n\n"
+        L"With no arguments, the launcher prefers the built-in portable Windows "
+        L"Terminal path, then PowerShell 7, then cmd.exe.",
+        L"TrustedInstallerShell - Usage",
+        MB_ICONINFORMATION);
+}
+
+static void ShowInvalidArguments(const std::wstring & message) {
+    std::wstring fullMessage = message;
+    fullMessage.append(L"\n\nUse --help for usage.");
+    ShowError(fullMessage.c_str(), L"TrustedInstallerShell - Invalid Arguments");
+}
+
+static BOOL GetCommandLineArguments(std::vector<std::wstring> & arguments) {
+    int argumentCount = 0;
+    LPWSTR* argumentList = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
+    if (!argumentList) {
+        return FALSE;
+    }
+
+    arguments.clear();
+    if (argumentCount > 1) {
+        arguments.reserve(static_cast<size_t>(argumentCount - 1));
+    }
+    for (int index = 1; index < argumentCount; ++index) {
+        arguments.emplace_back(argumentList[index]);
+    }
+
+    LocalFree(argumentList);
+    return TRUE;
+}
+
 static BOOL FileExists(const wchar_t* path) {
     DWORD attributes = GetFileAttributesW(path);
     return attributes != INVALID_FILE_ATTRIBUTES &&
@@ -217,12 +271,103 @@ static BOOL ResolveCmdPath(wchar_t* outPath, size_t outPathCch) {
     return wcscat_s(outPath, outPathCch, L"\\cmd.exe") == 0;
 }
 
-static BOOL ResolveShellPath(wchar_t* outPath, size_t outPathCch) {
-    return ResolvePowerShellPath(outPath, outPathCch) ||
-        ResolveCmdPath(outPath, outPathCch);
+static BOOL ResolvePortableTerminalPath(wchar_t* outPath, size_t outPathCch) {
+    if (!FileExists(kPortableTerminalPath)) {
+        return FALSE;
+    }
+
+    return wcscpy_s(outPath, outPathCch, kPortableTerminalPath) == 0;
+}
+
+static BOOL ResolveShellPath(
+    const ti_shell::LaunchOptions & options,
+    wchar_t* outPath,
+    size_t outPathCch,
+    BOOL* outIsWindowsTerminal,
+    std::wstring & errorMessage) {
+    *outIsWindowsTerminal = FALSE;
+    errorMessage.clear();
+
+    if (options.terminalSpecified) {
+        if (!FileExists(options.terminalPath.c_str())) {
+            errorMessage = L"The --wt executable does not exist: ";
+            errorMessage.append(options.terminalPath);
+            return FALSE;
+        }
+        if (wcscpy_s(outPath, outPathCch, options.terminalPath.c_str()) != 0) {
+            errorMessage = L"The --wt executable path is too long.";
+            return FALSE;
+        }
+
+        *outIsWindowsTerminal = TRUE;
+        return TRUE;
+    }
+
+    if (ResolvePortableTerminalPath(outPath, outPathCch)) {
+        *outIsWindowsTerminal = TRUE;
+        return TRUE;
+    }
+
+    if (!options.profile.empty() || !options.extraArguments.empty()) {
+        errorMessage =
+            L"Windows Terminal arguments require --wt because the default portable "
+            L"WindowsTerminal.exe was not found.";
+        return FALSE;
+    }
+
+    if (ResolvePowerShellPath(outPath, outPathCch) ||
+            ResolveCmdPath(outPath, outPathCch)) {
+        return TRUE;
+    }
+
+    errorMessage = L"Failed to resolve a shell executable.";
+    return FALSE;
 }
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
+    std::vector<std::wstring> arguments;
+    if (!GetCommandLineArguments(arguments)) {
+        ShowError(L"Failed to parse the command line.");
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    ti_shell::LaunchOptions launchOptions;
+    std::wstring argumentError;
+    const ti_shell::ParseResult parseResult =
+        ti_shell::ParseLaunchOptions(arguments, launchOptions, argumentError);
+    if (parseResult == ti_shell::ParseResult::Help) {
+        ShowUsage();
+        return ERROR_SUCCESS;
+    }
+    if (parseResult == ti_shell::ParseResult::Invalid) {
+        ShowInvalidArguments(argumentError);
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    wchar_t shellPath[MAX_PATH];
+    BOOL isWindowsTerminal = FALSE;
+    std::wstring resolutionError;
+    if (!ResolveShellPath(
+            launchOptions,
+            shellPath,
+            ARRAYSIZE(shellPath),
+            &isWindowsTerminal,
+            resolutionError)) {
+        ShowError(resolutionError.c_str());
+        return ERROR_FILE_NOT_FOUND;
+    }
+
+    std::wstring shellCommandLine;
+    if (isWindowsTerminal) {
+        shellCommandLine =
+            ti_shell::BuildTerminalCommandLine(shellPath, launchOptions);
+        if (!ti_shell::CommandLineFitsCreateProcessWithToken(shellCommandLine)) {
+            ShowInvalidArguments(
+                L"The assembled Windows Terminal command line exceeds 1024 characters.");
+            return ERROR_INVALID_PARAMETER;
+        }
+    }
+
     // Fast admin check
     if (!IsRunningAsAdmin()) {
         ShowError(L"This application requires Administrator privileges.\n\n"
@@ -275,18 +420,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     // Set session ID (best effort)
     SetTokenSessionId(hDup.get());
 
-    // Prefer a machine-wide PowerShell 7 install path, then fall back to cmd.exe.
-    wchar_t shellPath[MAX_PATH];
-    if (!ResolveShellPath(shellPath, ARRAYSIZE(shellPath))) {
-        ShowError(L"Failed to resolve a shell executable.");
-        return 6;
-    }
-
     // Launch preferred shell with TrustedInstaller token
     STARTUPINFOW si{ sizeof(si), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, STARTF_USESHOWWINDOW, SW_SHOW };
     PROCESS_INFORMATION pi{};
 
-    if (!CreateProcessWithTokenW(hDup.get(), 0, shellPath, nullptr,
+    LPWSTR childCommandLine = shellCommandLine.empty()
+        ? nullptr
+        : shellCommandLine.data();
+    if (!CreateProcessWithTokenW(hDup.get(), 0, shellPath, childCommandLine,
         CREATE_NEW_CONSOLE, nullptr, nullptr, &si, &pi)) {
         wchar_t msg[128];
         wsprintfW(msg, L"CreateProcessWithTokenW failed.\nError code: %lu", GetLastError());

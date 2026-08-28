@@ -149,6 +149,12 @@
   <ItemGroup>
     <ClCompile Include="TrustedInstallerShell.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="TrustedInstallerShell.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="TrustedInstallerShell.ico" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
