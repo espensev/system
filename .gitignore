@@ -1,21 +1,19 @@
-.vs/
-.agents/
-.git-nested-backup/
+# CMake build and install trees (Build.ps1 writes out/build and out/dist)
+/out/
+/build/
 
-# Visual Studio build output
-[Bb]in/
-[Oo]bj/
-[Dd]ebug/
-[Rr]elease/
-x64/
-x86/
-Win32/
-
-# User-local Visual Studio state
+# IDE and user-local state
+/.vs/
+/.idea/
+/CMakeUserPresets.json
 *.user
 *.suo
 *.VC.db
 *.VC.VC.opendb
+
+# Agent scratch
+.agents/
+.remember/
 
 # Build logs and generated binaries
 *.log

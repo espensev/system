@@ -1,0 +1,10 @@
+# Normalize to LF in the repository and on checkout. The paired .cmd shims are
+# deployed LF-only and work that way (no labels), so they follow the same rule.
+* text=auto eol=lf
+
+# Binary assets
+*.ico binary
+*.png binary
+*.exe binary
+*.dll binary
+*.pdb binary
