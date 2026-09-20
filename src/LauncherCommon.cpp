@@ -311,6 +311,21 @@ namespace privileged_shell
             LaunchPlan& plan,
             std::wstring& error)
         {
+            // CMD expands percent expressions even inside quotes. Embedded quotes
+            // and newlines can end the literal argument or start another command.
+            const auto unsupported = [](const std::wstring& value)
+            {
+                return value.find_first_of(L"\"%\r\n") != std::wstring::npos;
+            };
+            if(unsupported(scriptPath) ||
+               std::any_of(arguments.begin(), arguments.end(), unsupported))
+            {
+                error =
+                    L"Batch paths and arguments cannot contain double quotes, "
+                    L"percent signs, carriage returns, or line feeds.";
+                return false;
+            }
+
             if(!ResolveSystemExecutable(L"cmd.exe", plan.executablePath))
             {
                 error = L"Windows command processor could not be resolved.";
@@ -318,13 +333,15 @@ namespace privileged_shell
             }
 
             plan.commandLine = QuoteCommandLineArgument(plan.executablePath);
-            plan.commandLine.append(L" /d /s /c \"\"");
+            plan.commandLine.append(L" /d /v:off /s /c \"\"");
             plan.commandLine.append(scriptPath);
             plan.commandLine.push_back(L'"');
             for(const std::wstring& argument : arguments)
             {
-                plan.commandLine.push_back(L' ');
-                plan.commandLine.append(QuoteCommandLineArgument(argument));
+                // CMD uses quotes for every literal, without CRT backslash escaping.
+                plan.commandLine.append(L" \"");
+                plan.commandLine.append(argument);
+                plan.commandLine.push_back(L'"');
             }
             plan.commandLine.push_back(L'"');
             return true;
@@ -957,7 +974,9 @@ namespace privileged_shell
             L"  --                Treat the next token as an explicit target\n\n"
             L"With no target, cmd.exe is launched. Explicit .cmd, .bat, and .ps1 "
             L"targets are hosted automatically. Launcher options must come before "
-            L"the target; everything after the target is forwarded unchanged.");
+            L"the target; everything after the target is forwarded as arguments.\n"
+            L"Batch paths and arguments cannot contain double quotes, percent signs, "
+            L"carriage returns, or line feeds; shell operators are treated literally.");
         return text;
     }
 }

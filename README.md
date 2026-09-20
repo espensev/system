@@ -43,6 +43,16 @@ systemshell .\inspect.ps1 -Detailed
 Explicit `.cmd`, `.bat`, and `.ps1` targets are hosted automatically. Executable
 names resolve through the caller's normal Windows command search. Relative and
 absolute paths are accepted and normalized before the privileged token is used.
+This also applies to `ti`: it resolves the target and any script host in the
+caller's environment before switching to LocalSystem. The final child receives
+its already resolved executable and arguments without searching LocalSystem's PATH.
+
+For `.cmd` and `.bat` targets, arguments are literal values: shell operators
+such as `&`, `|`, and `>` are quoted, and delayed expansion is disabled. Batch
+paths and arguments containing a double quote, percent sign, carriage return,
+or line feed are rejected before acquiring a token. Batch scripts remain
+responsible for safely using their arguments. To deliberately supply command
+processor syntax, use `--cmd /c` with an explicit command instead.
 
 ## Command contract
 
@@ -67,6 +77,8 @@ launcher needing to understand them.
 The underlying `CreateProcessWithTokenW` API limits its command line to 1024
 characters. Both launchers validate that limit and fail before acquiring a
 privileged token if it is exceeded.
+The paired `ti` command also checks its intermediate launch request against
+that limit; its encoded request can be longer than the final child command.
 
 ## Build
 

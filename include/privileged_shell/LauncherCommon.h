@@ -65,6 +65,18 @@ namespace privileged_shell
         LaunchPlan& plan,
         std::wstring& error);
 
+    // The TI hop carries a caller-resolved plan without reinterpreting its
+    // command line or searching the privileged environment's PATH.
+    bool BuildTrustedInstallerRelayPlan(
+        const LaunchPlan& targetPlan,
+        LaunchPlan& relayPlan,
+        std::wstring& error);
+
+    bool ParseResolvedLaunchPlan(
+        const std::vector<std::wstring>& arguments,
+        LaunchPlan& plan,
+        std::wstring& error);
+
     std::wstring QuoteCommandLineArgument(const std::wstring& argument);
 
     bool CommandLineFitsCreateProcessWithToken(const std::wstring& commandLine);

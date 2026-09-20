@@ -159,12 +159,19 @@ int wmain()
 
     AttachToParentConsole();
     std::wstring error;
-    const std::vector<std::wstring> arguments =
+    std::vector<std::wstring> arguments =
         GetCommandLineArguments(error);
     if(!error.empty())
     {
         ShowMessage(error, L"SystemShell", true);
         return InvalidArguments;
+    }
+
+    const bool trustedInstaller = !arguments.empty() &&
+        arguments.front() == L"--trusted-installer";
+    if(trustedInstaller)
+    {
+        arguments.erase(arguments.begin());
     }
 
     LaunchOptions options;
@@ -173,7 +180,10 @@ int wmain()
     if(parseResult == ParseResult::Help)
     {
         ShowMessage(
-            UsageText(L"SystemShell.exe", L"NT AUTHORITY\\SYSTEM"),
+            UsageText(
+                trustedInstaller ? L"ti" : L"SystemShell.exe",
+                trustedInstaller ? L"the Windows Modules Installer service identity"
+                                 : L"NT AUTHORITY\\SYSTEM"),
             L"SystemShell",
             false);
         return Success;
@@ -189,6 +199,17 @@ int wmain()
     {
         ShowMessage(error, L"SystemShell - Target Resolution", true);
         return TargetResolutionFailed;
+    }
+
+    if(trustedInstaller)
+    {
+        LaunchPlan relayPlan;
+        if(!BuildTrustedInstallerRelayPlan(plan, relayPlan, error))
+        {
+            ShowMessage(error, L"SystemShell - TrustedInstaller Resolution", true);
+            return TargetResolutionFailed;
+        }
+        plan = std::move(relayPlan);
     }
 
     if(!IsElevated())

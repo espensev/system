@@ -20,6 +20,7 @@ option(PRIVSHELL_ENABLE_IPO "Enable interprocedural optimization for Release bui
 
 add_library(PrivilegedShellCommon STATIC
     src/LauncherCommon.cpp
+    src/TrustedInstallerRelay.cpp
 )
 target_include_directories(PrivilegedShellCommon PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -122,25 +123,40 @@ if(BUILD_TESTING)
     add_executable(PrivilegedShellCommandLineTests
         tests/CommandLineTests.cpp
     )
-    target_link_libraries(PrivilegedShellCommandLineTests PRIVATE
-        PrivilegedShellCommon
+    add_executable(PrivilegedShellBatchLaunchTests
+        tests/BatchLaunchTests.cpp
     )
-    if(MSVC)
-        target_compile_options(PrivilegedShellCommandLineTests PRIVATE
-            /W4
-            /permissive-
-            /EHsc
-            /utf-8
-            /Zc:__cplusplus
-        )
-        if(PRIVSHELL_STATIC_RUNTIME)
-            set_property(TARGET PrivilegedShellCommandLineTests PROPERTY
-                MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+    add_executable(PrivilegedShellRelayTests tests/RelayTests.cpp)
+    add_dependencies(PrivilegedShellRelayTests TrustedInstallerShell)
+    foreach(target IN ITEMS
+        PrivilegedShellCommandLineTests
+        PrivilegedShellBatchLaunchTests
+        PrivilegedShellRelayTests)
+        target_link_libraries(${target} PRIVATE PrivilegedShellCommon)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE
+                /W4
+                /permissive-
+                /EHsc
+                /utf-8
+                /Zc:__cplusplus
             )
+            if(PRIVSHELL_STATIC_RUNTIME)
+                set_property(TARGET ${target} PROPERTY
+                    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+                )
+            endif()
         endif()
-    endif()
+    endforeach()
     add_test(
         NAME PrivilegedShellCommandLineTests
         COMMAND PrivilegedShellCommandLineTests
     )
+    add_test(
+        NAME PrivilegedShellBatchLaunchTests
+        COMMAND PrivilegedShellBatchLaunchTests "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/capture-batch-arguments.cmd"
+    )
+    set_tests_properties(PrivilegedShellBatchLaunchTests PROPERTIES TIMEOUT 30)
+    add_test(NAME PrivilegedShellRelayTests COMMAND PrivilegedShellRelayTests)
+    set_tests_properties(PrivilegedShellRelayTests PROPERTIES TIMEOUT 30)
 endif()

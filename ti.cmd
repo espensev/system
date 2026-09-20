@@ -10,5 +10,5 @@ if not exist "%ti_launcher%" (
     >&2 echo [ti] TrustedInstallerShell.exe was not found beside this command.
     exit /b 5
 )
-"%system_launcher%" --wait "%ti_launcher%" %*
+"%system_launcher%" --trusted-installer %*
 exit /b %errorlevel%

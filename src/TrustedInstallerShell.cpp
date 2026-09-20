@@ -266,9 +266,11 @@ int wmain()
         return InvalidArguments;
     }
 
+    const bool resolvedLaunch = !arguments.empty() &&
+        arguments.front() == L"--resolved-launch";
     LaunchOptions options;
     const ParseResult parseResult =
-        ParseCommandLine(arguments, options, error);
+        resolvedLaunch ? ParseResult::Success : ParseCommandLine(arguments, options, error);
     if(parseResult == ParseResult::Help)
     {
         ShowMessage(
@@ -289,7 +291,8 @@ int wmain()
     }
 
     LaunchPlan plan;
-    if(!BuildLaunchPlan(options, plan, error))
+    if(!(resolvedLaunch ? ParseResolvedLaunchPlan(arguments, plan, error)
+                        : BuildLaunchPlan(options, plan, error)))
     {
         ShowMessage(
             error,
